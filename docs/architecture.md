@@ -7,7 +7,7 @@ Next.js Web
   ↓ REST / SSE
 FastAPI API
   ↓
-PostgreSQL + pgvector / Redis / MinIO
+PostgreSQL + pgvector / Redis
   ↓
 OpenAI-Compatible Model Providers
 ```
@@ -37,7 +37,6 @@ scripts/
 | PostgreSQL | 业务数据、知识库数据、向量数据、调用日志、工具审计 |
 | pgvector | 知识库 chunk 向量存储与 SQL 相似度检索 |
 | Redis | 缓存、任务队列预留 |
-| MinIO | 上传文档与解析产物存储 |
 | Model Provider | OpenAI-Compatible Chat / Embedding 扩展点 |
 
 ## 核心运行链路

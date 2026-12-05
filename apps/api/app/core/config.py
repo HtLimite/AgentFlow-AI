@@ -1,11 +1,21 @@
 from functools import cached_property
+from pathlib import Path
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+def _dotenv_files() -> tuple[Path, ...]:
+    api_dir = Path(__file__).resolve().parents[2]
+    repo_dir = api_dir.parent.parent
+    api_env = api_dir / ".env"
+    if (repo_dir / "pnpm-workspace.yaml").is_file():
+        return (repo_dir / ".env", api_env)
+    return (api_env,)
+
+
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(env_file=_dotenv_files(), env_file_encoding="utf-8", extra="ignore")
 
     app_env: str = Field(default="development", alias="APP_ENV")
     database_url: str = Field(default="postgresql+psycopg://agentflow:agentflow@localhost:5432/agentflow", alias="DATABASE_URL")

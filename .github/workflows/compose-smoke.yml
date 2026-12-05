@@ -1,0 +1,35 @@
+name: Compose smoke
+
+on:
+  pull_request:
+    paths:
+      - ".env.example"
+      - ".github/workflows/compose-smoke.yml"
+      - "apps/api/**"
+      - "apps/web/**"
+      - "deploy/**"
+      - "scripts/verify-compose.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the disposable stack
+        run: |
+          cp .env.example .env
+          docker compose --env-file .env -f deploy/docker-compose.yml config --quiet
+          docker compose --env-file .env -f deploy/docker-compose.yml up -d --build --wait --wait-timeout 90
+      - name: Verify web, reverse proxy, and PostgreSQL
+        run: bash scripts/verify-compose.sh
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose --env-file .env -f deploy/docker-compose.yml logs --tail=100
+      - name: Stop and remove disposable containers and volumes
+        if: always()
+        run: docker compose --env-file .env -f deploy/docker-compose.yml down -v

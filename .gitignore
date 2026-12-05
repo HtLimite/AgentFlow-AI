@@ -13,3 +13,5 @@ __pycache__/
 coverage/
 *.log
 uploads/
+
+*.egg-info/
