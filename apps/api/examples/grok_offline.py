@@ -31,7 +31,7 @@ def synthetic_reply(request: httpx.Request) -> httpx.Response:
     if prompt["question"] == QUESTIONS["schedule"]:
         for label, source in prompt["sources"].items():
             if source["document"] == "book-cart.txt":
-                content = f"{source['quote']} [{label}]"
+                content = f"Tuesday 09:40 [{label}]"
                 break
     return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
 

@@ -12,10 +12,10 @@ uv run --directory apps/api python -m examples.grok_citations --offline
 
 The JSON report starts with `"mode": "offline_mock"`. Both cases run through FastAPI in-process with the in-memory knowledge store. A synthetic provider returns scripted responses through HTTPX’s mock transport. No database, xAI credential or inference call is required. Dependencies are downloaded on first use.
 
-1. **Schedule.** Look for `"status": "answered"` and “09:40 every Tuesday”. Match the label in the answer to its entry in `citations`. The entry gives the filename `book-cart.txt`, zero-based chunk index `0`, and the quote “The Lantern Library book cart leaves at 09:40 every Tuesday.” Labels follow retrieval order and can vary.
+1. **Schedule.** Look for `"status": "answered"` and `Tuesday 09:40 [S#]` (the number is assigned at retrieval time). Match the label in the answer to its entry in `citations`. The entry gives the filename `book-cart.txt`, zero-based chunk index `0`, and the quote “The Lantern Library book cart leaves at 09:40 every Tuesday.” Labels follow retrieval order and can vary.
 2. **Fare.** Look for `"status": "insufficient_evidence"`, `"answer": "INSUFFICIENT_EVIDENCE"`, and `"citations": {}`. Read both passages in `retrieved_sources`: one gives the cart schedule and the other gives the reading room hours. Neither gives a fare. The empty citations field records that no passage supports a price.
 
-Run just one case by appending `--case schedule` or `--case fare`. The demo validates citation labels against retrieved passages. The quotes let a reader check whether each passage supports the answer. Its two scripted replies exercise the application contract. Measuring Grok’s answer quality requires live responses.
+Run just one case by appending `--case schedule` or `--case fare`. Both modes enforce these two fixture expectations. A valid label alone cannot pass: a wrong time, a citation to the reading-room notice, an unanswered schedule, or any asserted fare causes a nonzero exit. The checks use these fixed documents, not a general-purpose measure of citation correctness. The offline cases are scripted. Measuring Grok’s behavior still requires live responses.
 
 ## Use a configured xAI provider
 
@@ -39,6 +39,6 @@ The existing adapter uses xAI’s OpenAI-compatible Chat Completions endpoint. x
 | Connection refused or a provider lookup fails | Check the local API, PostgreSQL and the ID of the enabled xAI provider. |
 | No evidence retrieved | Inspect the uploaded documents and the knowledge query. The demo stops before chat. |
 | Chat returns HTTP 502 | The adapter failed to complete a provider request. Check the configured endpoint, model access, credential and quota. |
-| Missing or unknown source label | The demo exits with an error. Inspect the source passages before treating the response as a cited answer. |
+| Missing or unknown source label, wrong time or source, or unsupported fare | The demo exits with an error instead of reporting a pass. Recheck the question, passages and model behavior; do not treat the response as evidence. |
 
 Run all demo cases with `uv run python -m pytest -q tests/test_grok_citations.py`. The local checks cover the HTTP contract and citation mapping. Live Grok API availability, authentication, latency and answer quality remain unverified.

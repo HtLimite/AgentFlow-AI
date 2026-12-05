@@ -80,6 +80,25 @@ def test_unusable_answers_are_rejected(local_api, upstream, answer):
         run_demo(local_api, OFFLINE_PROVIDER_ID, MODEL)
 
 
+@pytest.mark.parametrize(("case", "answer", "source", "error"), [
+    ("schedule", "Tuesday 12:30 [{label}]", "book-cart.txt", "Tuesday 09:40"),
+    ("schedule", "Tuesday 09:40 [{label}]", "reading-room.txt", "point to book-cart.txt"),
+    ("schedule", "INSUFFICIENT_EVIDENCE", "book-cart.txt", "requires a cited answer"),
+    ("fare", "The fare is $3 [{label}]", "book-cart.txt", "insufficient-evidence reply"),
+])
+def test_fixture_rejects_wrong_answers_with_valid_labels(local_api, upstream, case, answer, source, error):
+    def respond(request):
+        payload = json.loads(request.content)
+        excerpts = json.loads(payload["messages"][1]["content"])["sources"]
+        label = next(label for label, item in excerpts.items() if item["document"] == source)
+        return httpx.Response(200, json={"choices": [{"message": {"content": answer.format(label=label)}}]})
+
+    upstream.side_effect = respond
+    with pytest.raises(ValueError, match=error):
+        run_demo(local_api, OFFLINE_PROVIDER_ID, MODEL, case)
+    upstream.assert_called_once()
+
+
 def test_provider_failure_is_visible(local_api, upstream):
     upstream.return_value = httpx.Response(429)
     with pytest.raises(httpx.HTTPStatusError) as exc:
