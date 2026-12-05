@@ -1,4 +1,6 @@
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+const publicApiBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+export const API_BASE_URL =
+  typeof window === "undefined" ? (process.env.API_INTERNAL_URL ?? publicApiBase) : publicApiBase;
 
 /** Safely extract a human-readable message from a caught value (unknown in catch under strict TS). */
 export function errorMessage(value: unknown, fallback = "请求失败"): string {
