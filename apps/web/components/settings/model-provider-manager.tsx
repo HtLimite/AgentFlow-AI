@@ -78,6 +78,14 @@ const PROVIDER_PRESETS: ProviderPreset[] = [
     description: "DeepSeek 官方 OpenAI-Compatible 地址",
   },
   {
+    key: "xai",
+    label: "xAI / Grok",
+    name: "xAI",
+    providerType: "openai-compatible",
+    baseUrl: "https://api.x.ai/v1",
+    description: "Grok 对话模型，例如 grok-4.3；模型名以账户可用列表为准",
+  },
+  {
     key: "qwen",
     label: "通义千问 Qwen",
     name: "Qwen",

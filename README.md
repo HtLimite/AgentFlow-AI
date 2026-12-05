@@ -6,6 +6,19 @@
 模型接入 → 文档解析 → 知识库 RAG → 项目诊断 → Agent 工具调用 → 工作流画布 → 工具审计 → Prompt 管理 → 效果评测 → Docker 部署
 ```
 
+## Grok 引用问答 · Try cited Q&A
+
+AgentFlow parses uploaded documents, retrieves passages, and exposes their filenames and chunk indexes. Its Agent can call the knowledge search tool and return a tool trace. This example uploads two fictional library notices, asks when the book cart leaves, and passes the retrieved excerpts to the existing Chat API. Follow the answer’s `[S1]` label back to its source to distinguish the cart schedule from the reading room hours.
+
+**无需密钥即可复现。** 在仓库根目录运行以下命令（Python 3.12+、uv）。结果标记为 `OFFLINE MOCK`。文档上传、检索、Chat 路由和供应商适配器均在本地运行，模型回复由 HTTP mock 提供。
+
+```bash
+cd apps/api
+uv run python -m pytest -q -s tests/test_grok_citations.py::test_cited_answer
+```
+
+For the provider settings, live command, expected citation and failure cases, see the [Grok demo guide](docs/grok-citations.md). Live xAI inference has not been verified for this example.
+
 ## 当前状态
 
 当前项目已推进到 **V6 项目诊断闭环态 / 本地持久化演示态**。
