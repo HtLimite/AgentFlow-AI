@@ -8,14 +8,19 @@ import sys
 import httpx
 
 MODEL = "grok-4.3"
-QUESTION = "When does the Lantern Library book cart leave?"
+QUESTIONS = {
+    "schedule": "When does the Lantern Library book cart leave?",
+    "fare": "How much does it cost to use the Lantern Library book cart?",
+}
 DOCUMENTS = {
     "book-cart.txt": "The Lantern Library book cart leaves at 09:40 every Tuesday.",
     "reading-room.txt": "The Lantern Library reading room opens at 12:30 every Saturday.",
 }
 
 
-def run_demo(client: httpx.Client, provider_id: int, model: str) -> dict:
+def run_demo(client: httpx.Client, provider_id: int, model: str, case: str = "schedule") -> dict:
+    question = QUESTIONS[case]
+
     def request(method: str, path: str, **kwargs):
         response = client.request(method, f"/api/{path}", **kwargs)
         response.raise_for_status()
@@ -30,7 +35,7 @@ def run_demo(client: httpx.Client, provider_id: int, model: str) -> dict:
     for filename, content in DOCUMENTS.items():
         request("POST", f"{kb_path}/documents", files={"file": (filename, content, "text/plain")})
 
-    retrieval = request("POST", f"{kb_path}/query", json={"question": QUESTION, "top_k": 2})
+    retrieval = request("POST", f"{kb_path}/query", json={"question": question, "top_k": 2})
     sources = {}
     for index, chunk in enumerate(retrieval["citations"], start=1):
         filename = chunk["document"]
@@ -51,34 +56,49 @@ def run_demo(client: httpx.Client, provider_id: int, model: str) -> dict:
                 "Cite each fact with a source label in brackets, for example [S1]. "
                 "If the excerpts do not answer the question, reply exactly INSUFFICIENT_EVIDENCE."
             )},
-            {"role": "user", "content": json.dumps({"question": QUESTION, "sources": sources})},
+            {"role": "user", "content": json.dumps({"question": question, "sources": sources})},
         ],
     })
     if (completion["mode"], completion["provider_id"], completion["model"]) != ("provider", provider_id, model):
         raise ValueError("Chat did not use the selected provider and model.")
     answer = completion["answer"].strip()
+    result = {
+        "question": question, "answer": answer, "model": model, "provider_id": provider_id,
+        "kb_id": kb["id"], "retrieved_sources": sources, "citations": {},
+    }
     if answer == "INSUFFICIENT_EVIDENCE":
-        raise ValueError("The model found insufficient evidence in the supplied excerpts.")
+        return {**result, "status": "insufficient_evidence"}
     labels = re.findall(r"\[([^\[\]]*)\]", answer)
     if not labels or any(label not in sources for label in labels):
         raise ValueError("The answer needs valid source labels from the retrieved excerpts.")
-    return {
-        "question": QUESTION, "answer": answer, "model": model, "provider_id": provider_id,
-        "kb_id": kb["id"], "citations": {label: sources[label] for label in labels},
-    }
+    return {**result, "status": "answered", "citations": {label: sources[label] for label in labels}}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--provider-id", type=int, required=True, help="xAI provider ID in local Settings")
-    parser.add_argument("--model", default=MODEL)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--offline", action="store_true", help="use synthetic replies in-process")
+    mode.add_argument("--provider-id", type=int, help="call this configured xAI provider on the local API")
+    parser.add_argument("--case", choices=QUESTIONS, help="offline defaults to both cases; live defaults to schedule")
+    parser.add_argument("--model", help=f"live chat model (default: {MODEL})")
     args = parser.parse_args()
+    if args.offline and args.model:
+        parser.error("--model applies to a configured provider")
     try:
-        with httpx.Client(base_url="http://127.0.0.1:8000", timeout=60, trust_env=False) as client:
-            result = run_demo(client, args.provider_id, args.model)
+        if args.offline:
+            from examples.grok_offline import OFFLINE_PROVIDER_ID, offline_api, synthetic_reply
+
+            with offline_api(synthetic_reply) as client:
+                cases = [args.case] if args.case else QUESTIONS
+                results = [run_demo(client, OFFLINE_PROVIDER_ID, MODEL, case) for case in cases]
+            output = {"mode": "offline_mock", "results": results}
+        else:
+            with httpx.Client(base_url="http://127.0.0.1:8000", timeout=60, trust_env=False) as client:
+                result = run_demo(client, args.provider_id, args.model or MODEL, args.case or "schedule")
+            output = {"mode": "configured_provider", **result}
     except (ValueError, httpx.HTTPError) as exc:
         sys.exit(f"Grok citation demo failed: {exc}")
-    print(json.dumps(result, ensure_ascii=False, indent=2))
+    print(json.dumps(output, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

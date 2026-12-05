@@ -1,19 +1,21 @@
 # Ask Grok about the Lantern Library
 
-The synthetic notices contain two schedules. The book cart leaves at 09:40 every Tuesday. The reading room opens at 12:30 every Saturday. The question is “When does the Lantern Library book cart leave?” Check the answer against the quoted passage and its filename. The source label is assigned for each query, so its number may vary.
+The demo asks two questions about two short fictional library notices. One question can be answered from the passages. The other checks how the example handles a missing fact.
 
-## Run the offline example
+## Run and verify both cases offline
 
 From the repository root, with uv and Python 3.12 or newer:
 
 ```bash
-cd apps/api
-uv run python -m pytest -q -s tests/test_grok_citations.py::test_cited_answer
+uv run --directory apps/api python -m examples.grok_citations --offline
 ```
 
-The test calls the FastAPI app in-process, using its in-memory knowledge fallback, a synthetic provider record and a mocked xAI HTTP response. It uploads both files, calls the knowledge query endpoint, then passes the resulting excerpts through the Chat endpoint and its OpenAI-compatible adapter. No Docker, key or inference credits are needed. Dependencies are downloaded on first use.
+The JSON report starts with `"mode": "offline_mock"`. Both cases run through FastAPI in-process with the in-memory knowledge store. A synthetic provider returns scripted responses through HTTPX’s mock transport. No database, xAI credential or inference call is required. Dependencies are downloaded on first use.
 
-Under `OFFLINE MOCK`, the answer cites a passage such as `[S1]`. Find that label in `citations` to see `book-cart.txt`, chunk `0`, and the exact sentence. The demo checks that every bracketed label exists among the retrieved sources. A human can use the quotes to verify whether they support the answer. The built-in Eval page uses its own heuristic judge.
+1. **Schedule.** Look for `"status": "answered"` and “09:40 every Tuesday”. Match the label in the answer to its entry in `citations`. The entry gives the filename `book-cart.txt`, zero-based chunk index `0`, and the quote “The Lantern Library book cart leaves at 09:40 every Tuesday.” Labels follow retrieval order and can vary.
+2. **Fare.** Look for `"status": "insufficient_evidence"`, `"answer": "INSUFFICIENT_EVIDENCE"`, and `"citations": {}`. Read both passages in `retrieved_sources`: one gives the cart schedule and the other gives the reading room hours. Neither gives a fare. The empty citations field records that no passage supports a price.
+
+Run just one case by appending `--case schedule` or `--case fare`. The demo validates citation labels against retrieved passages. The quotes let a reader check whether each passage supports the answer. Its two scripted replies exercise the application contract. Measuring Grok’s answer quality requires live responses.
 
 ## Use a configured xAI provider
 
@@ -23,8 +25,10 @@ Use a disposable local AgentFlow instance with PostgreSQL, the API listening on 
 2. From `apps/api`, run the following, replacing `7` with that ID. The example explicitly sends the model name. Use `--model` to select another available Grok chat model for your account.
 
 ```bash
-uv run python -m examples.grok_citations --provider-id 7 --model grok-4.3
+uv run python -m examples.grok_citations --provider-id 7 --model grok-4.3 --case schedule
 ```
+
+Use `--case fare` to ask the unsupported question in a separate run. Each command sends one chat request. The output is marked `configured_provider`. The configured model determines the answer.
 
 The existing adapter uses xAI’s OpenAI-compatible Chat Completions endpoint. xAI lists that endpoint as legacy. The example uses an explicit provider ID so it can verify which configuration handled the request. [xAI Chat Completions](https://docs.grok.com/developers/model-capabilities/legacy/chat-completions) · [Grok 4.3](https://docs.x.ai/developers/models/grok-4.3)
 
@@ -35,6 +39,6 @@ The existing adapter uses xAI’s OpenAI-compatible Chat Completions endpoint. x
 | Connection refused or a provider lookup fails | Check the local API, PostgreSQL and the ID of the enabled xAI provider. |
 | No evidence retrieved | Inspect the uploaded documents and the knowledge query. The demo stops before chat. |
 | Chat returns HTTP 502 | The adapter failed to complete a provider request. Check the configured endpoint, model access, credential and quota. |
-| Missing or unknown source label, or insufficient evidence | The demo exits with an error. Inspect the source passages before treating the response as a cited answer. |
+| Missing or unknown source label | The demo exits with an error. Inspect the source passages before treating the response as a cited answer. |
 
 Run all demo cases with `uv run python -m pytest -q tests/test_grok_citations.py`. The local checks cover the HTTP contract and citation mapping. Live Grok API availability, authentication, latency and answer quality remain unverified.
