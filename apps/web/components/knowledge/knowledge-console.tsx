@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { API_BASE_URL, apiGet, apiJson } from "@/lib/api-client";
+import { Select, SelectField, SelectOption } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -35,10 +36,22 @@ interface CitationItem {
 
 interface EvidenceItem extends CitationItem {
   index: number;
+  label?: string;
+  chunk_index?: number;
+}
+
+interface GrokModel {
+  id: number;
+  model: string;
+  provider: string;
 }
 
 interface KnowledgeAnswer {
   answer: string;
+  mode?: "grok";
+  model?: string;
+  status?: "answered" | "insufficient_evidence";
+  remote_called?: boolean;
   summary?: string;
   evidence?: EvidenceItem[];
   citations: CitationItem[];
@@ -73,6 +86,32 @@ export function KnowledgeConsole() {
   const [removingId, setRemovingId] = useState<number | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [newBaseName, setNewBaseName] = useState("");
+  const [grokMode, setGrokMode] = useState(false);
+  const [grokModels, setGrokModels] = useState<GrokModel[]>([]);
+  const [grokModelId, setGrokModelId] = useState("");
+  const [loadingGrokModels, setLoadingGrokModels] = useState(false);
+  const [grokModelsError, setGrokModelsError] = useState("");
+  const [confirmGrok, setConfirmGrok] = useState(false);
+
+  useEffect(() => {
+    if (!grokMode) return;
+    let active = true;
+    setLoadingGrokModels(true);
+    setGrokModelsError("");
+    apiGet<GrokModel[]>("/api/knowledge-bases/grok-models")
+      .then((models) => {
+        if (!active) return;
+        setGrokModels(models);
+        setGrokModelId("");
+      })
+      .catch(() => {
+        if (active) setGrokModelsError("无法读取 Grok 模型，请检查后端配置后重新选择此模式。");
+      })
+      .finally(() => {
+        if (active) setLoadingGrokModels(false);
+      });
+    return () => { active = false; };
+  }, [grokMode]);
 
   async function loadBases(preferredId = selectedId) {
     const data = await apiGet<KnowledgeBaseItem[]>("/api/knowledge-bases");
@@ -126,12 +165,23 @@ export function KnowledgeConsole() {
       setStatusMessage("请输入要查询的问题");
       return;
     }
+    if (grokMode && (!grokModelId || !confirmGrok)) return;
     setQuerying(true);
-    setStatusMessage("正在检索知识库...");
+    setResult(null);
+    setConfirmGrok(false);
+    setStatusMessage(grokMode ? "正在检索片段并生成 Grok 回答…" : "正在检索知识库…");
     try {
-      const data = await apiJson<KnowledgeAnswer>(`/api/knowledge-bases/${selectedId}/query`, { question, top_k: 5 });
+      const endpoint = `/api/knowledge-bases/${selectedId}/query`;
+      const data = grokMode
+        ? await apiJson<KnowledgeAnswer>(`${endpoint}/grok`, {
+            question: question.trim(), model_id: Number(grokModelId), confirm_send: true,
+          })
+        : await apiJson<KnowledgeAnswer>(endpoint, { question, top_k: 5 });
       setResult(data);
-      setStatusMessage(data.citations.length ? "已基于知识库生成回答" : "未找到直接相关的知识库片段");
+      setStatusMessage(data.mode === "grok"
+        ? (data.status === "answered" ? "Grok 已回答，引用来源可核对。" :
+          (data.remote_called ? "Grok 判断证据不足，未生成答案。" : "没有相关片段，未调用 Grok。"))
+        : (data.citations.length ? "已基于知识库生成回答" : "未找到直接相关的知识库片段"));
     } catch (error) {
       setResult(null);
       setStatusMessage(error instanceof Error ? error.message : "知识库查询失败");
@@ -188,7 +238,9 @@ export function KnowledgeConsole() {
     }
   }
 
-  const evidence = result?.evidence?.length ? result.evidence : result?.citations.map((item, index) => ({ ...item, index: index + 1 })) ?? [];
+  const evidence: EvidenceItem[] = result?.evidence?.length
+    ? result.evidence
+    : result?.citations.map((item, index) => ({ ...item, index: index + 1 })) ?? [];
 
   return (
     <div className="space-y-4">
@@ -216,7 +268,7 @@ export function KnowledgeConsole() {
           <Card className="text-sm text-muted-foreground">暂无知识库，请先创建。</Card>
         ) : (
           items.map((row) => (
-            <button key={row.id} onClick={() => setSelectedId(row.id)} className="text-left">
+            <button key={row.id} disabled={querying} onClick={() => { setSelectedId(row.id); setResult(null); setConfirmGrok(false); }} className="text-left">
               <Card className={selectedId === row.id ? "border-blue-400/60" : ""}>
                 <div className="flex items-center justify-between">
                   <h3 className="font-semibold">{row.name}</h3>
@@ -260,17 +312,61 @@ export function KnowledgeConsole() {
       </Card>
 
       <Card>
-        <div className="flex flex-col gap-3 md:flex-row">
-          <input className="flex-1 rounded-xl border border-border bg-panel/60 px-4 py-3 text-sm" value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="输入要从当前知识库检索的问题" />
-          <Button onClick={query} disabled={!selectedId || !question.trim() || querying}>{querying ? "检索中" : "知识库问答"}</Button>
+        <div className="mb-4 grid gap-3 md:grid-cols-2">
+          <SelectField label="回答方式">
+            <Select value={grokMode ? "grok" : "retrieval"} disabled={querying}
+              onChange={(event) => {
+                setGrokMode(event.target.value === "grok");
+                setGrokModels([]);
+                setGrokModelId("");
+                setConfirmGrok(false);
+                setResult(null);
+                setStatusMessage(event.target.value === "grok" ? "请选择 Grok 聊天模型。" : "请输入问题以检索知识库。");
+              }}>
+              <SelectOption value="retrieval">检索答案（默认）</SelectOption>
+              <SelectOption value="grok">Grok 引用问答</SelectOption>
+            </Select>
+          </SelectField>
+          {grokMode && <SelectField label="xAI 模型" error={grokModelsError || undefined}>
+            <Select value={grokModelId} disabled={querying || loadingGrokModels || !grokModels.length}
+              onChange={(event) => { setGrokModelId(event.target.value); setConfirmGrok(false); setResult(null); }}>
+              <SelectOption value="">{loadingGrokModels ? "加载中…" : grokModels.length ? "请选择模型" : "没有启用的模型"}</SelectOption>
+              {grokModels.map((entry) => <SelectOption key={entry.id} value={entry.id}>{entry.model} · {entry.provider}</SelectOption>)}
+            </Select>
+          </SelectField>}
         </div>
-        <div className="mt-4 rounded-xl border border-border bg-surface/30 p-3 text-sm text-muted-foreground">{statusMessage}</div>
+        {grokMode && <div className="mb-3 rounded-xl border border-border bg-surface/30 p-3 text-sm">
+          {!loadingGrokModels && !grokModelsError && !grokModels.length && <p className="mb-2 text-muted-foreground">
+            请在<a className="underline" href="/settings">模型设置</a>启用官方 xAI 供应商并添加 Grok 聊天模型。
+          </p>}
+          <label className="flex items-start gap-2">
+            <input type="checkbox" className="mt-1" checked={confirmGrok}
+              disabled={querying || !grokModelId || !selectedId || !question.trim() || question.trim().length > 2000}
+              onChange={(event) => setConfirmGrok(event.target.checked)} />
+            <span>我同意本次将问题和命中的文档片段发送给 xAI（可能计费）。请勿提交敏感内容。</span>
+          </label>
+        </div>}
+        <div className="flex flex-col gap-3 md:flex-row">
+          <input aria-label="知识库问题" className="flex-1 rounded-xl border border-border bg-panel/60 px-4 py-3 text-sm"
+            value={question} disabled={querying} maxLength={grokMode ? 2000 : undefined}
+            onChange={(event) => { setQuestion(event.target.value); setConfirmGrok(false); setResult(null); }} placeholder="输入要从当前知识库检索的问题" />
+          <Button onClick={query} disabled={!selectedId || !question.trim() || querying ||
+            (grokMode && (!grokModelId || !confirmGrok || question.trim().length > 2000))}>
+            {querying ? "处理中…" : grokMode ? "发送给 Grok" : "知识库问答"}
+          </Button>
+        </div>
+        <div role="status" className="mt-4 rounded-xl border border-border bg-surface/30 p-3 text-sm text-muted-foreground">{statusMessage}</div>
 
         {result ? (
           <div className="mt-4 space-y-4">
             <section className="rounded-2xl border border-emerald-400/30 bg-emerald-400/10 p-5">
               <div className="text-xs font-medium uppercase tracking-[0.2em] text-emerald-200">Answer</div>
-              <h3 className="mt-2 text-lg font-semibold text-foreground">直接答案</h3>
+              <h3 className="mt-2 text-lg font-semibold text-foreground">
+                {result.status === "insufficient_evidence" ? "证据不足" : "直接答案"}
+              </h3>
+              {result.mode === "grok" && <p className="mt-1 text-xs text-muted-foreground">
+                {result.remote_called ? `xAI · 请求模型 ${result.model}` : "未向 xAI 发送请求"}
+              </p>}
               <p className="mt-3 text-base leading-8 text-foreground">{result.summary || result.answer}</p>
             </section>
 
@@ -289,7 +385,10 @@ export function KnowledgeConsole() {
                   evidence.map((item) => (
                     <article key={`${item.document}-${item.index}`} className="rounded-xl border border-border bg-surface/30 p-4">
                       <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-                        <div className="font-medium text-foreground">来源 {item.index} · {item.document}</div>
+                        <div className="font-medium text-foreground">
+                          {item.label ? `[${item.label}]` : `来源 ${item.index}`} · {item.document}
+                          {typeof item.chunk_index === "number" ? ` · 切片 ${item.chunk_index}` : ""}
+                        </div>
                         <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
                           <span className="rounded-full bg-surface/60 px-2 py-1">score {formatScore(item.score)}</span>
                           <span className="rounded-full bg-surface/60 px-2 py-1">lexical {formatScore(item.lexical_score)}</span>
@@ -297,7 +396,7 @@ export function KnowledgeConsole() {
                           {typeof item.rerank_score === "number" ? <span className="rounded-full bg-surface/60 px-2 py-1">rerank {formatScore(item.rerank_score)}</span> : null}
                         </div>
                       </div>
-                      <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-muted-foreground">{compactText(item.content)}</p>
+                      <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-muted-foreground">{item.label ? item.content : compactText(item.content)}</p>
                     </article>
                   ))
                 )}
