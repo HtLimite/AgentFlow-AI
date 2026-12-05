@@ -1,4 +1,4 @@
-"""Process-local fixtures for the offline Grok example. Never connects to xAI or a database."""
+"""Process-local harness and scripted replies for the Grok citation example."""
 
 import json
 from contextlib import ExitStack, contextmanager
@@ -38,10 +38,16 @@ def synthetic_reply(request: httpx.Request) -> httpx.Response:
 
 @contextmanager
 def offline_api(respond):
+    with fixture_api(httpx.MockTransport(respond), "synthetic-test-value", "xAI mock") as client:
+        yield client
+
+
+@contextmanager
+def fixture_api(transport, credential, provider_name):
     knowledge = KnowledgeService()
-    provider = ModelProvider(id=OFFLINE_PROVIDER_ID, name="xAI mock", provider_type="openai-compatible",
+    provider = ModelProvider(id=OFFLINE_PROVIDER_ID, name=provider_name, provider_type="openai-compatible",
                              enabled=True, base_url="https://api.x.ai/v1",
-                             api_key_encrypted=encrypt_secret("synthetic-test-value"))
+                             api_key_encrypted=encrypt_secret(credential))
     session = AsyncMock(spec=AsyncSession)
 
     def get_entity(entity, identifier):
@@ -54,7 +60,7 @@ def offline_api(respond):
     session.execute.side_effect = SQLAlchemyError("offline demo")
     session.scalars.return_value = Mock(first=Mock(return_value=None))
     session.__aenter__.return_value = session
-    client = partial(httpx.AsyncClient, transport=httpx.MockTransport(respond), trust_env=False)
+    client = partial(httpx.AsyncClient, transport=transport, trust_env=False, follow_redirects=False)
     with ExitStack() as stack:
         stack.enter_context(patch.dict(app.dependency_overrides, {get_db: lambda: session}))
         stack.enter_context(patch.object(routes_knowledge, "knowledge_service", knowledge))

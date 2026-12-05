@@ -1,3 +1,4 @@
+import asyncio
 import json
 import socket
 import sys
@@ -9,6 +10,7 @@ import pytest
 
 from app.services.knowledge_service import KnowledgeService
 from examples.grok_citations import DOCUMENTS, MODEL, QUESTIONS, main, run_demo
+from examples.grok_live import OneShotXAITransport, XAI_CHAT_URL
 from examples.grok_offline import OFFLINE_PROVIDER_ID, offline_api, synthetic_reply
 
 
@@ -112,3 +114,74 @@ def test_no_retrieval_skips_chat(local_api, upstream, monkeypatch):
     with pytest.raises(ValueError, match="No evidence"):
         run_demo(local_api, OFFLINE_PROVIDER_ID, MODEL)
     upstream.assert_not_called()
+
+
+@pytest.mark.parametrize(("extra_args", "expected_error"), [
+    ([], "--allow-billable"),
+    (["--allow-billable"], "XAI_API_KEY"),
+])
+def test_live_cli_requires_explicit_consent_and_key(monkeypatch, capsys, extra_args, expected_error):
+    monkeypatch.delenv("XAI_API_KEY", raising=False)
+    monkeypatch.setattr(sys, "argv", ["grok_citations", "--live-xai", *extra_args])
+    def unexpected_transport(*args, **kwargs):
+        pytest.fail("The CLI created a network transport without live opt-in and a key.")
+    monkeypatch.setattr(httpx, "AsyncHTTPTransport", unexpected_transport)
+    with pytest.raises(SystemExit) as exc:
+        main()
+    error = str(exc.value) + capsys.readouterr().err
+    assert expected_error in error
+
+
+def test_live_cli_reports_served_model_and_usage_without_key(monkeypatch, capsys):
+    seen = []
+
+    def respond(request):
+        seen.append(request)
+        assert str(request.url) == XAI_CHAT_URL
+        assert request.headers["Authorization"] == "Bearer synthetic-live-test-value"
+        response = synthetic_reply(request).json()
+        response["model"] = "grok-4.3-test"
+        response["usage"] = {"prompt_tokens": 90, "completion_tokens": 10, "total_tokens": 100}
+        return httpx.Response(200, json=response)
+
+    def transport(*, retries, trust_env):
+        assert retries == 0 and trust_env is False
+        return httpx.MockTransport(respond)
+
+    monkeypatch.setattr(httpx, "AsyncHTTPTransport", transport)
+    monkeypatch.setenv("XAI_API_KEY", "synthetic-live-test-value")
+    monkeypatch.setattr(sys, "argv", ["grok_citations", "--live-xai", "--allow-billable"])
+    main()
+    output = capsys.readouterr().out
+    assert "synthetic-live-test-value" not in output
+    report = json.loads(output)
+    assert len(seen) == 1
+    assert report["mode"] == "live_xai" and report["model"] == MODEL
+    assert report["served_model"] == "grok-4.3-test" and report["usage"]["total_tokens"] == 100
+    assert report["status"] == "answered"
+
+
+def test_live_transport_rejects_other_urls_and_second_request():
+    responder = Mock(return_value=httpx.Response(200, json={"model": "grok-4.3"}))
+
+    async def run():
+        transport = OneShotXAITransport(httpx.MockTransport(responder))
+        async with httpx.AsyncClient(transport=transport) as client:
+            with pytest.raises(ValueError, match="only permits the official"):
+                await client.post("https://example.org/v1/chat/completions")
+            await client.post(XAI_CHAT_URL)
+            with pytest.raises(ValueError, match="only one provider request"):
+                await client.post(XAI_CHAT_URL)
+        responder.assert_called_once()
+
+    asyncio.run(run())
+
+
+
+def test_live_cli_rejects_a_response_without_a_served_grok_model(monkeypatch, capsys):
+    monkeypatch.setattr(httpx, "AsyncHTTPTransport", lambda **kwargs: httpx.MockTransport(synthetic_reply))
+    monkeypatch.setenv("XAI_API_KEY", "synthetic-live-test-value")
+    monkeypatch.setattr(sys, "argv", ["grok_citations", "--live-xai", "--allow-billable"])
+    with pytest.raises(SystemExit, match="did not identify a Grok model"):
+        main()
+    assert not capsys.readouterr().out
