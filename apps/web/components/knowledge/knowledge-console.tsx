@@ -238,7 +238,9 @@ export function KnowledgeConsole() {
     }
   }
 
-  const evidence = result?.evidence?.length ? result.evidence : result?.citations.map((item, index) => ({ ...item, index: index + 1 })) ?? [];
+  const evidence: EvidenceItem[] = result?.evidence?.length
+    ? result.evidence
+    : result?.citations.map((item, index) => ({ ...item, index: index + 1 })) ?? [];
 
   return (
     <div className="space-y-4">
