@@ -52,8 +52,9 @@ def run_demo(client: httpx.Client, provider_id: int, model: str, case: str = "sc
         "model": model,
         "messages": [
             {"role": "system", "content": (
-                "Answer the question in one sentence using only the supplied excerpts. "
-                "Cite each fact with a source label in brackets, for example [S1]. "
+                "Use only the supplied excerpts to answer the question. "
+                "Cite the source after a schedule answer using exactly the format "
+                "<weekday> <HH:MM> [S#] (English weekday, 24-hour time, single citation). "
                 "If the excerpts do not answer the question, reply exactly INSUFFICIENT_EVIDENCE."
             )},
             {"role": "user", "content": json.dumps({"question": question, "sources": sources})},
@@ -67,11 +68,21 @@ def run_demo(client: httpx.Client, provider_id: int, model: str, case: str = "sc
         "kb_id": kb["id"], "retrieved_sources": sources, "citations": {},
     }
     if answer == "INSUFFICIENT_EVIDENCE":
+        if case == "schedule":
+            raise ValueError("The schedule fixture requires a cited answer.")
         return {**result, "status": "insufficient_evidence"}
     labels = re.findall(r"\[([^\[\]]*)\]", answer)
     if not labels or any(label not in sources for label in labels):
         raise ValueError("The answer needs valid source labels from the retrieved excerpts.")
-    return {**result, "status": "answered", "citations": {label: sources[label] for label in labels}}
+    if case == "fare":
+        raise ValueError("The fare fixture requires an insufficient-evidence reply.")
+    match = re.fullmatch(r"Tuesday 09:40 \[(S[1-9][0-9]*)\]", answer)
+    if not match:
+        raise ValueError("The schedule fixture expects exactly Tuesday 09:40 and one citation.")
+    label = match.group(1)
+    if sources[label]["document"] != "book-cart.txt":
+        raise ValueError("The schedule citation must point to book-cart.txt.")
+    return {**result, "status": "answered", "citations": {label: sources[label]}}
 
 
 def main() -> None:
