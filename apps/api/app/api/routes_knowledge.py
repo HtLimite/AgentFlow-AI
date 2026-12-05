@@ -1,10 +1,14 @@
+from typing import Annotated, Literal
+
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.rbac import UserContext, require_permission
 from app.services.document_parser import DocumentParseError
+from app.services.grok_knowledge_service import GrokKnowledgeError, GrokModelUnavailable, ask_grok, list_grok_models
 from app.services.knowledge_service import knowledge_service
 from app.services.persistent_knowledge_service import is_database_error, persistent_knowledge_service
 from app.services.rag_service import rag_service
@@ -94,3 +98,44 @@ async def query_knowledge_base(kb_id: int, payload: KnowledgeQueryRequest, _ctx:
         if is_database_error(exc):
             return await rag_service.answer(kb_id=kb_id, question=payload.question, top_k=payload.top_k)
         raise
+
+
+class GrokKnowledgeQueryRequest(BaseModel):
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+    model_id: int = Field(gt=0)
+    confirm_send: Literal[True]
+
+
+def _require_grok_query(context: UserContext) -> None:
+    if not context.can("chat:run"):
+        raise HTTPException(status_code=403, detail="Missing permission: chat:run")
+
+
+@router.get("/grok-models")
+async def grok_models(
+    context: UserContext = Depends(require_permission("knowledge:read")),
+    session: AsyncSession = Depends(get_db),
+) -> list[dict[str, object]]:
+    _require_grok_query(context)
+    try:
+        return await list_grok_models(session)
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail="暂时无法读取 Grok 模型配置。") from exc
+
+
+@router.post("/{kb_id}/query/grok")
+async def query_knowledge_with_grok(
+    kb_id: int,
+    payload: GrokKnowledgeQueryRequest,
+    context: UserContext = Depends(require_permission("knowledge:read")),
+    session: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    _require_grok_query(context)
+    try:
+        return await ask_grok(session, kb_id, payload.model_id, payload.question)
+    except GrokModelUnavailable as exc:
+        raise HTTPException(status_code=400, detail="请选择启用且指向官方 xAI 接口的 Grok 聊天模型。") from exc
+    except GrokKnowledgeError as exc:
+        raise HTTPException(status_code=502, detail="Grok 调用失败或未返回有效引用；没有改用其他模型。") from exc
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail="知识库暂时不可用；未调用 Grok。") from exc

@@ -179,6 +179,11 @@ class PersistentKnowledgeService:
             item["query_embedding_provider"] = embedding.provider
         return reranked
 
+    async def search_locally(self, session: AsyncSession, kb_id: int, question: str, top_k: int) -> list[dict[str, object]]:
+        # An empty query vector makes the shared path lexical-only. No question is sent to an embedding provider.
+        candidates = await self._search_metadata_hybrid(session, kb_id, question, [], top_k)
+        return rerank_service.rerank(question, candidates, top_k)
+
     async def answer(self, session: AsyncSession, kb_id: int, question: str, top_k: int = 5) -> dict[str, object]:
         chunks = await self.search(session, kb_id, question, top_k)
         answer_payload = rag_answer_service.build_answer(question, chunks)
