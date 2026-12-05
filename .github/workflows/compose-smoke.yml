@@ -24,7 +24,7 @@ jobs:
         run: |
           cp .env.example .env
           docker compose --env-file .env -f deploy/docker-compose.yml config --quiet
-          docker compose --env-file .env -f deploy/docker-compose.yml up -d --build
+          docker compose --env-file .env -f deploy/docker-compose.yml up -d --build --wait --wait-timeout 90
       - name: Verify web, reverse proxy, and PostgreSQL
         run: bash scripts/verify-compose.sh
       - name: Show logs on failure

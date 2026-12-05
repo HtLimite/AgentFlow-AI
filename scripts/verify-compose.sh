@@ -2,8 +2,15 @@
 set -euo pipefail
 
 get() {
-  curl --fail --silent --show-error --max-time 10 --retry 15 --retry-delay 2 \
-    --retry-connrefused "$1"
+  local attempt body
+  for attempt in {1..20}; do
+    if body=$(curl --fail --silent --show-error --max-time 5 "$1"); then
+      printf '%s\n' "$body"
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
 }
 
 assert_persistent() {
