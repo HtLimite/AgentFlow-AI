@@ -23,7 +23,7 @@ uv run --directory apps/api python -m examples.grok_citations --offline
 | When does the book cart leave? | `answered` · Tuesday at 09:40. Follow the bracketed label to `book-cart.txt`, chunk 0. |
 | How much does it cost to use the cart? | `insufficient_evidence` · Both notices describe schedules. Neither gives a price, so `citations` is empty. |
 
-The offline command exercises upload, retrieval, Chat and the provider adapter with scripted model replies. Live Grok inference remains unverified. [Inspect the output and optional live setup](docs/grok-citations.md).
+The offline command exercises upload, retrieval, Chat and the provider adapter with scripted model replies. Live Grok inference remains unverified. [Inspect the output and optional one-request live verification](docs/grok-citations.md).
 
 ## 当前状态
 

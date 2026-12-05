@@ -17,6 +17,16 @@ The JSON report starts with `"mode": "offline_mock"`. Both cases run through Fas
 
 Run just one case by appending `--case schedule` or `--case fare`. Both modes enforce these two fixture expectations. A valid label alone cannot pass: a wrong time, a citation to the reading-room notice, an unanswered schedule, or any asserted fare causes a nonzero exit. The checks use these fixed documents, not a general-purpose measure of citation correctness. The offline cases are scripted. Measuring Grok’s behavior still requires live responses.
 
+## Verify with xAI without a running AgentFlow server
+
+If you already have an authorized xAI API key and a budget, set `XAI_API_KEY` in the environment using your usual secret manager. Do not put it in the command, a report, or the repository. From the repository root:
+
+```bash
+uv run --directory apps/api python -m examples.grok_citations --live-xai --allow-billable
+```
+
+This makes one potentially billable request to `https://api.x.ai/v1/chat/completions`, with no automatic retry and only synthetic data. The knowledge store and API run in-process; no database or deployment is needed. The JSON output labels this mode `live_xai` and includes the requested model, the model reported by xAI (`served_model`), token usage, latency, and checked citations. A provider or fixture failure exits nonzero. Use `--case fare` for a separate call, or `--model` for a Grok chat model available to your account. CI exercises this path with mocked upstream HTTP; the maintainers have not run a real request for this example.
+
 ## Use a configured xAI provider
 
 Use a disposable local AgentFlow instance with PostgreSQL, the API listening on `127.0.0.1:8000`, and no configured embedding model if you want retrieval to use local embeddings. Each run creates one knowledge base and two documents. The final chat request sends the synthetic question and retrieved passages to xAI. Only run it with an authorized existing credential and an available inference budget. [Local setup](local-development.md)
@@ -41,4 +51,4 @@ The existing adapter uses xAI’s OpenAI-compatible Chat Completions endpoint. x
 | Chat returns HTTP 502 | The adapter failed to complete a provider request. Check the configured endpoint, model access, credential and quota. |
 | Missing or unknown source label, wrong time or source, or unsupported fare | The demo exits with an error instead of reporting a pass. Recheck the question, passages and model behavior; do not treat the response as evidence. |
 
-Run all demo cases with `uv run python -m pytest -q tests/test_grok_citations.py`. The local checks cover the HTTP contract and citation mapping. Live Grok API availability, authentication, latency and answer quality remain unverified.
+Run all demo cases with `uv run python -m pytest -q tests/test_grok_citations.py`. The local checks cover the HTTP contract, citation mapping and the explicit opt-in live request boundary with mocked xAI responses. Live Grok API availability, authentication, latency and answer quality remain unverified.

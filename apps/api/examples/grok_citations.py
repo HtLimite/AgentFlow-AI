@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import re
 import sys
 
@@ -66,6 +67,7 @@ def run_demo(client: httpx.Client, provider_id: int, model: str, case: str = "sc
     result = {
         "question": question, "answer": answer, "model": model, "provider_id": provider_id,
         "kb_id": kb["id"], "retrieved_sources": sources, "citations": {},
+        "usage": completion["usage"], "latency_ms": completion["latency_ms"],
     }
     if answer == "INSUFFICIENT_EVIDENCE":
         if case == "schedule":
@@ -90,11 +92,17 @@ def main() -> None:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--offline", action="store_true", help="use synthetic replies in-process")
     mode.add_argument("--provider-id", type=int, help="call this configured xAI provider on the local API")
+    mode.add_argument("--live-xai", action="store_true", help="send one real xAI request through the in-process demo")
+    parser.add_argument("--allow-billable", action="store_true", help="acknowledge that --live-xai can incur charges")
     parser.add_argument("--case", choices=QUESTIONS, help="offline defaults to both cases; live defaults to schedule")
     parser.add_argument("--model", help=f"live chat model (default: {MODEL})")
     args = parser.parse_args()
     if args.offline and args.model:
-        parser.error("--model applies to a configured provider")
+        parser.error("--model applies to xAI provider modes")
+    if args.live_xai and not args.allow_billable:
+        parser.error("--live-xai requires --allow-billable")
+    if args.allow_billable and not args.live_xai:
+        parser.error("--allow-billable applies only to --live-xai")
     try:
         if args.offline:
             from examples.grok_offline import OFFLINE_PROVIDER_ID, offline_api, synthetic_reply
@@ -103,6 +111,13 @@ def main() -> None:
                 cases = [args.case] if args.case else QUESTIONS
                 results = [run_demo(client, OFFLINE_PROVIDER_ID, MODEL, case) for case in cases]
             output = {"mode": "offline_mock", "results": results}
+        elif args.live_xai:
+            from examples.grok_live import run_live
+
+            credential = os.getenv("XAI_API_KEY", "").strip()
+            if not credential:
+                raise ValueError("Set XAI_API_KEY in the environment before running --live-xai.")
+            output = run_live(credential, args.model or MODEL, args.case or "schedule")
         else:
             with httpx.Client(base_url="http://127.0.0.1:8000", timeout=60, trust_env=False) as client:
                 result = run_demo(client, args.provider_id, args.model or MODEL, args.case or "schedule")
