@@ -27,7 +27,7 @@ bash scripts/dev-infra.sh
 等价命令：
 
 ```bash
-docker compose -f deploy/docker-compose.yml --env-file .env up -d postgres redis minio
+docker compose -f deploy/docker-compose.yml --env-file .env up -d postgres redis
 ```
 
 检查：
@@ -41,7 +41,6 @@ docker ps
 ```txt
 agentflow-postgres
 agentflow-redis
-agentflow-minio
 ```
 
 ## 1. 启动 uv 后端
@@ -197,7 +196,7 @@ pnpm build:web
 docker compose -f deploy/docker-compose.yml --env-file .env up -d --build
 ```
 
-注意：当前 `.env.example` 默认适配本地 uv 后端。如果要完整 Docker 跑 api，`DATABASE_URL`、`REDIS_URL`、`MINIO_ENDPOINT` 需要改为 Docker service name，例如 `postgres`、`redis`、`minio`。
+注意：完整 Compose 会注入容器内网地址；本机 uv 配置保持不变。详见[部署说明](deploy.md)。
 
 ## 9. 常见判断
 

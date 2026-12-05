@@ -44,4 +44,4 @@ Windows 可用 `Copy-Item .env.example .env`；校验脚本可在 Git Bash 中�
 - [验收步骤](docs/verification.md)
 - [已验证能力与已知限制](docs/current-status.md)
 
-主要技术：Next.js、React、TypeScript、FastAPI、PostgreSQL、pgvector、Redis、MinIO。
+主要技术：Next.js、React、TypeScript、FastAPI、PostgreSQL、pgvector、Redis。

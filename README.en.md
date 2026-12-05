@@ -37,4 +37,4 @@ On Windows, use `Copy-Item .env.example .env` and Git Bash for the verification 
 
 Open [http://localhost:8080/demo](http://localhost:8080/demo). The dashboard links to the knowledge base, chat, diagnosis, workflows, model settings, and audit views. The console UI is primarily in Chinese.
 
-The stack uses Next.js, React, TypeScript, FastAPI, PostgreSQL with pgvector, Redis, and MinIO. For deeper implementation details, see the [architecture](docs/architecture.md), [deployment notes](docs/deploy.md), and [verification checklist](docs/verification.md) (in Chinese).
+The stack uses Next.js, React, TypeScript, FastAPI, PostgreSQL with pgvector, and Redis. For deeper implementation details, see the [architecture](docs/architecture.md), [deployment notes](docs/deploy.md), and [verification checklist](docs/verification.md) (in Chinese).

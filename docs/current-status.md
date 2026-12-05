@@ -43,10 +43,10 @@ AgentFlow-AI 当前处于 **V6 项目诊断闭环态 / 本地持久化演示态*
 
 ```txt
 Windows 本地跑 web/api
-Docker 跑 PostgreSQL / Redis / MinIO
+Docker 跑 PostgreSQL / Redis
 ```
 
-原因：完整功能需要数据库、缓存、对象存储基础设施；但前后端本地启动更方便开发调试。
+原因：完整功能需要数据库和缓存基础设施；但前后端本地启动更方便开发调试。
 
 ## 真实模型配置建议
 

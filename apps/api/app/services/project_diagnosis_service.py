@@ -127,7 +127,7 @@ class ProjectDiagnosisService:
         return {
             "project_name": "AgentFlow-AI",
             "repository_url": "git@github.com:HtLimite/AgentFlow-AI.git",
-            "runtime": "Windows 本地 uv + Docker PostgreSQL / Redis / MinIO",
+            "runtime": "Windows 本地 uv + Docker PostgreSQL / Redis",
             "source": "demo_sample",
             "logs": "Bind for 0.0.0.0:80 failed: port is already allocated\npsycopg.OperationalError: connection refused\ncontainer agentflow-api exited (1)",
             "files": [
@@ -248,7 +248,7 @@ class ProjectDiagnosisService:
         mapping = {
             "port_conflict": "端口被已有服务占用，导致 Docker 或 Nginx 无法绑定。",
             "database_connection": "本地 uv 与 Docker 网络环境混用，DATABASE_URL 主机名需要区分 localhost 和 service name。",
-            "missing_env": "未复制 .env 或关键密钥、数据库、Redis、MinIO 变量缺失。",
+            "missing_env": "未复制 .env 或关键密钥、数据库、Redis 变量缺失。",
             "nginx_upstream": "反向代理 upstream 指向了未监听端口或未暴露的容器端口。",
             "node_dependency": "前端依赖、Node 版本或路径别名不一致。",
             "docker_unhealthy": "容器启动后依赖未就绪或健康检查失败。",

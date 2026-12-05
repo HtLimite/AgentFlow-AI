@@ -1,7 +1,8 @@
 @echo off
 setlocal
-echo Starting AgentFlow-AI infrastructure: postgres redis minio
-docker compose -f deploy/docker-compose.yml --env-file .env up -d postgres redis minio
+echo Starting AgentFlow-AI infrastructure: postgres redis
+docker compose -f deploy/docker-compose.yml --env-file .env up -d postgres redis
+if errorlevel 1 exit /b 1
 
 echo.
 echo Waiting for PostgreSQL to be ready...
@@ -27,6 +28,4 @@ echo.
 echo Infrastructure started and migrations applied.
 echo PostgreSQL: localhost:5432
 echo Redis: localhost:6379
-echo MinIO API: localhost:9000
-echo MinIO Console: localhost:9001
 endlocal

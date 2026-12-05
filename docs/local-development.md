@@ -7,10 +7,10 @@ Windows 本地推荐：
 ```txt
 前端 Next.js：本地 pnpm 启动
 后端 FastAPI：本地 uv 启动
-PostgreSQL / Redis / MinIO：Docker 启动
+PostgreSQL / Redis：Docker 启动
 ```
 
-这不是“只跑 demo 内存效果”。V4 的主路径需要 Docker 基础设施提供数据库、缓存和对象存储；内存 fallback 只作为数据库不可用时的兜底。
+这不是“只跑 demo 内存效果”。V4 的主路径需要 Docker 基础设施提供数据库与缓存；内存 fallback 只作为数据库不可用时的兜底。
 
 ## 1. 准备环境
 
@@ -42,7 +42,6 @@ Copy-Item .env.example .env
 ```txt
 DATABASE_URL=postgresql+psycopg://agentflow:agentflow@localhost:5432/agentflow
 REDIS_URL=redis://localhost:6379/0
-MINIO_ENDPOINT=localhost:9000
 ```
 
 ## 2. 启动 Docker 基础设施
@@ -62,7 +61,7 @@ bash scripts/dev-infra.sh
 等价命令：
 
 ```bash
-docker compose -f deploy/docker-compose.yml --env-file .env up -d postgres redis minio
+docker compose -f deploy/docker-compose.yml --env-file .env up -d postgres redis
 ```
 
 查看容器：
@@ -76,7 +75,6 @@ docker ps
 ```txt
 agentflow-postgres
 agentflow-redis
-agentflow-minio
 ```
 
 停止基础设施：
@@ -177,13 +175,7 @@ uv run python -m pytest
 docker compose -f deploy/docker-compose.yml --env-file .env up -d --build
 ```
 
-如果完整 Docker 跑 api，需要把 `.env` 中的服务地址改成 Docker service name：
-
-```txt
-DATABASE_URL=postgresql+psycopg://agentflow:agentflow@postgres:5432/agentflow
-REDIS_URL=redis://redis:6379/0
-MINIO_ENDPOINT=minio:9000
-```
+完整 Compose 会注入容器内网地址，不需要改写宿主机的 `.env`。见[部署说明](deploy.md)。
 
 ## 8. Windows 常见问题
 
@@ -219,7 +211,6 @@ scripts\dev-api-uv.cmd
 8000：后端
 5432：PostgreSQL
 6379：Redis
-9000 / 9001：MinIO
 8080：Docker nginx
 ```
 

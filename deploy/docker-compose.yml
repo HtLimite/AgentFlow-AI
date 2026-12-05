@@ -25,19 +25,6 @@ services:
     volumes:
       - agentflow_redis:/data
 
-  minio:
-    image: minio/minio:latest
-    container_name: agentflow-minio
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-agentflow}
-      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-agentflow123}
-    ports:
-      - "127.0.0.1:9000:9000"
-      - "127.0.0.1:9001:9001"
-    volumes:
-      - agentflow_minio:/data
-
   api:
     build:
       context: ../apps/api
@@ -47,13 +34,10 @@ services:
     environment:
       DATABASE_URL: ${COMPOSE_DATABASE_URL:-postgresql+psycopg://agentflow:agentflow@postgres:5432/agentflow}
       REDIS_URL: ${COMPOSE_REDIS_URL:-redis://redis:6379/0}
-      MINIO_ENDPOINT: minio:9000
     depends_on:
       postgres:
         condition: service_healthy
       redis:
-        condition: service_started
-      minio:
         condition: service_started
     ports:
       - "127.0.0.1:8000:8000"
@@ -83,4 +67,3 @@ services:
 volumes:
   agentflow_postgres:
   agentflow_redis:
-  agentflow_minio:
