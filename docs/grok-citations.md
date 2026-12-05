@@ -17,6 +17,14 @@ The JSON report starts with `"mode": "offline_mock"`. Both cases run through Fas
 
 Run just one case by appending `--case schedule` or `--case fare`. Both modes enforce these two fixture expectations. A valid label alone cannot pass: a wrong time, a citation to the reading-room notice, an unanswered schedule, or any asserted fare causes a nonzero exit. The checks use these fixed documents, not a general-purpose measure of citation correctness. The offline cases are scripted. Measuring Grok’s behavior still requires live responses.
 
+## Review the repository with Grok Build
+
+The root [`AGENTS.md`](../AGENTS.md) tells reviewers what makes a citation valid and which commands can run without a key. [Grok Build documents support for repository-level AGENTS.md](https://docs.grok.com/build/features/project-rules). Start with a narrowly scoped review:
+
+> Run the offline citation demo. Trace the schedule citation to the passage and explain why neither notice answers the fare question. Check the API and CLI boundary and cite the file and test for any issue you find. Do not run a live API request.
+
+The [GitHub CI run summary](https://github.com/HtLimite/AgentFlow-AI/actions/workflows/ci.yml) includes both named fixture outcomes for the commit under review. It does not establish that Grok Build was used to write the code or that real Grok inference passed. For follow-up testing, record the commit, case, expected outcome, observed source, and (for an authorized live run) the model xAI actually returned. Never attach keys or private input.
+
 ## Verify with xAI without a running AgentFlow server
 
 If you already have an authorized xAI API key and a budget, set `XAI_API_KEY` in the environment using your usual secret manager. Do not put it in the command, a report, or the repository. From the repository root:

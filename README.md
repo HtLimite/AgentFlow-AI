@@ -19,6 +19,10 @@ uv run --directory apps/api python -m examples.grok_citations --offline
 
 离线命令运行真实的上传、检索、问答路由和引用校验；模型响应由测试脚本模拟，不需要 Docker、数据库或密钥。[引用样例、结果字段与失败诊断](docs/grok-citations.md)
 
+## 用 Grok Build 审查
+
+仓库的 [`AGENTS.md`](AGENTS.md) 给出了无密钥检查和引用验收规则。[评审步骤与 CI 证据](docs/grok-citations.md#review-the-repository-with-grok-build)
+
 ## 使用真实 Grok API
 
 已有授权密钥和用量预算时，可以按[真实调用说明](docs/grok-citations.md#verify-with-xai-without-a-running-agentflow-server)运行单请求验证。它不需要启动 Docker，输出会区分请求模型和 xAI 实际返回的模型，并记录用量、耗时与引用。这条路径可能计费；仓库的 CI 模拟上游，没有公开的真实推理实测结果。

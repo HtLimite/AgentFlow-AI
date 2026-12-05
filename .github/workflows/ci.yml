@@ -64,3 +64,26 @@ jobs:
       - name: Run API tests
         working-directory: apps/api
         run: uv run python -m pytest
+
+      - name: Publish Grok citation evidence (offline)
+        working-directory: apps/api
+        run: |
+          report="$(mktemp)"
+          trap 'rm -f "$report"' EXIT
+          uv run python -m examples.grok_citations --offline > "$report"
+          python - "$report" <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as file:
+              report = json.load(file)
+          assert report["mode"] == "offline_mock"
+          schedule, fare = report["results"]
+          assert schedule["status"] == "answered" and schedule["answer"].startswith("Tuesday 09:40")
+          assert {source["document"] for source in schedule["citations"].values()} == {"book-cart.txt"}
+          assert fare["status"] == "insufficient_evidence" and fare["citations"] == {}
+          print("### Grok citation demo: offline evidence")
+          print("- **Schedule:** Tuesday at 09:40, cited to the original book-cart notice.")
+          print("- **Fare:** insufficient evidence; no citation was attached.")
+          print("- **Boundary:** real application routes, scripted replies; no xAI inference or API charges.")
+          PY
