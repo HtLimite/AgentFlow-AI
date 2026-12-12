@@ -13,12 +13,13 @@ const models = [
   { id: 3, model: "grok-4", provider: "xAI mock" },
   { id: 7, model: "grok-4.3", provider: "xAI mock" },
 ];
+const libraries = [
+  { id: 12, name: "Lantern Library", status: "ready", document_count: 2, chunk_count: 2 },
+  { id: 23, name: "Town Archive", status: "ready", document_count: 1, chunk_count: 1 },
+];
 const fixtures = new Map<string, unknown>([
   ["/health", { status: "ok" }],
-  [bases, [
-    { id: 12, name: "Lantern Library", status: "ready", document_count: 2, chunk_count: 2 },
-    { id: 23, name: "Town Archive", status: "ready", document_count: 1, chunk_count: 1 },
-  ]],
+  [bases, libraries],
   [`${bases}/12/documents`, ["book-cart.txt", "reading-room.txt"].map((filename, id) => ({
     id: id + 1, kb_id: 12, filename, parse_status: "parsed", chunk_count: 1,
   }))],
@@ -121,6 +122,53 @@ for (const change of ["model", "knowledge base", "answer mode"]) {
     expect(posts).toHaveLength(0);
   });
 }
+
+for (const action of ["creation", "refresh"]) {
+  test(`automatic knowledge base switch after ${action} clears consent`, async ({ page, baseURL }) => {
+    const { consent, send, posts } = await authorizeGrok(page, baseURL);
+    if (action === "creation") {
+      const created = { id: 31, name: "New library", status: "ready", document_count: 0, chunk_count: 0 };
+      await page.route(`${baseURL}${bases}`, (route) => route.request().method() === "POST"
+        ? route.fulfill({ status: 201, json: created })
+        : route.fulfill({ json: [...libraries, created] }));
+      await page.route(`${baseURL}${bases}/31/documents`, (route) => route.fulfill({ json: [] }));
+      await page.getByPlaceholder("新知识库名称").fill(created.name);
+      await page.getByRole("button", { name: "创建知识库" }).click();
+      await expect(page.getByText("当前知识库：31", { exact: true })).toBeVisible();
+    } else {
+      // The current base disappeared after the last list request.
+      await page.route(`${baseURL}${bases}`, (route) => route.fulfill({ json: [libraries[1]] }));
+      await page.getByRole("button", { name: "刷新" }).first().click();
+      await expect(page.getByText("archive.txt", { exact: true })).toBeVisible();
+    }
+    await expect(consent).toBeEnabled();
+    await expect(consent).not.toBeChecked();
+    await expect(send).toBeDisabled();
+    expect(posts).toHaveLength(0);
+  });
+}
+
+test("a late refresh cannot carry consent from an intervening selection", async ({ page, baseURL }) => {
+  const { consent, send, posts } = await authorizeGrok(page, baseURL);
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(`${baseURL}${bases}`, async (route) => {
+    await hold;
+    await route.fulfill({ json: [libraries[0]] });
+  });
+  const pending = page.waitForRequest(`${baseURL}${bases}`);
+  await page.getByRole("button", { name: "刷新" }).first().click();
+  await pending;
+  await page.getByRole("button", { name: /Town Archive/ }).click();
+  await expect(page.getByText("archive.txt", { exact: true })).toBeVisible();
+  await consent.check();
+  await expect(send).toBeEnabled();
+  release();
+  await expect(page.getByText("当前知识库：12", { exact: true })).toBeVisible();
+  await expect(consent).not.toBeChecked();
+  await expect(send).toBeDisabled();
+  expect(posts).toHaveLength(0);
+});
 
 test("a failed Grok request needs new consent for a retry", async ({ page, baseURL }) => {
   const { question, consent, send, posts } = await authorizeGrok(page, baseURL, {

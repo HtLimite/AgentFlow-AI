@@ -91,7 +91,9 @@ export function KnowledgeConsole() {
   const [grokModelId, setGrokModelId] = useState("");
   const [loadingGrokModels, setLoadingGrokModels] = useState(false);
   const [grokModelsError, setGrokModelsError] = useState("");
-  const [confirmGrok, setConfirmGrok] = useState(false);
+  const [consentedBaseId, setConsentedBaseId] = useState<number | null>(null);
+  const confirmGrok = selectedId !== null && consentedBaseId === selectedId;
+  const setConfirmGrok = (checked: boolean) => setConsentedBaseId(checked ? selectedId : null);
 
   useEffect(() => {
     if (!grokMode) return;
@@ -117,6 +119,8 @@ export function KnowledgeConsole() {
     const data = await apiGet<KnowledgeBaseItem[]>("/api/knowledge-bases");
     setItems(data);
     const nextSelected = data.some((item) => item.id === preferredId) ? preferredId : data[0]?.id ?? null;
+    // Consent may have changed while the list request was in flight.
+    setConsentedBaseId((id) => id === nextSelected ? id : null);
     setSelectedId(nextSelected);
     return nextSelected;
   }
