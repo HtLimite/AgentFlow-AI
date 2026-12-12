@@ -181,6 +181,20 @@ pnpm build:web
 | `/evals` | 可运行 Prompt/Eval 对比 |
 | `/verification` | 页面内系统体检通过 |
 
+### Grok 发送授权的离线浏览器回归
+
+在仓库根目录使用 Node.js 20+ 和 pnpm 9+。首次安装依赖和 Chromium 需要联网。
+
+```bash
+pnpm install --no-frozen-lockfile
+pnpm exec playwright install --only-shell chromium
+pnpm test:browser
+```
+
+后续只需执行 `pnpm test:browser`。Playwright 在 `127.0.0.1:3100` 启动 Next.js，从 `/demo` 点击进入 `/knowledge`，在浏览器中拦截 API 请求。无需 FastAPI、Docker 或密钥。
+
+用例检查改题、切换模型、知识库或回答方式后必须重新授权，核对发送次数、请求体和图书车原文引用，并模拟 502 后的重试。结果仅验证前端行为，无法证明真实模型推理或服务端检索正确。
+
 ## 7. PDF / RAG 专项验收
 
 - 上传 PDF 后不再出现 `%PDF-1.7`、`FlateDecode` 这类二进制内容。

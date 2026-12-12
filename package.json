@@ -8,9 +8,13 @@
     "dev:web": "pnpm --filter @agentflow/web dev",
     "build:web": "pnpm --filter @agentflow/web build",
     "lint:web": "pnpm --filter @agentflow/web lint",
+    "test:browser": "playwright test",
     "dev:api": "cd apps/api && uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000",
     "test:api": "cd apps/api && uv run python -m pytest",
     "verify:api": "bash scripts/verify-local.sh"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
   },
   "engines": {
     "node": ">=20.0.0",

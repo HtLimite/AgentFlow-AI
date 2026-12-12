@@ -42,6 +42,11 @@ jobs:
           NEXT_TELEMETRY_DISABLED: "1"
         run: pnpm build:web
 
+      - name: Test Grok consent in Chromium (mock API)
+        run: |
+          pnpm exec playwright install --only-shell chromium
+          pnpm test:browser
+
   api:
     name: API tests
     runs-on: ubuntu-latest
