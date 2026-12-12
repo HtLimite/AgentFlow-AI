@@ -333,7 +333,12 @@ export function KnowledgeConsole() {
           </SelectField>
           {grokMode && <SelectField label="xAI 模型" error={grokModelsError || undefined}>
             <Select value={grokModelId} disabled={querying || loadingGrokModels || !grokModels.length}
-              onChange={(event) => { setGrokModelId(event.target.value); setConfirmGrok(false); setResult(null); }}>
+              onChange={(event) => {
+                setGrokModelId(event.target.value);
+                setConfirmGrok(false);
+                setResult(null);
+                setStatusMessage(event.target.value ? "已选择 Grok 聊天模型。每次发送都需要单独授权。" : "请选择 Grok 聊天模型。");
+              }}>
               <SelectOption value="">{loadingGrokModels ? "加载中…" : grokModels.length ? "请选择模型" : "没有启用的模型"}</SelectOption>
               {grokModels.map((entry) => <SelectOption key={entry.id} value={entry.id}>{entry.model} · {entry.provider}</SelectOption>)}
             </Select>

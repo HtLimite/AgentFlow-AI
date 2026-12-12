@@ -103,6 +103,7 @@ for (const change of ["model", "knowledge base", "answer mode"]) {
     if (change === "model") {
       await model.selectOption({ label: "grok-4 · xAI mock" });
       await expect(model).toHaveValue("3");
+      await expect(page.getByRole("status")).toContainText("每次发送都需要单独授权");
     } else if (change === "knowledge base") {
       await page.getByRole("button", { name: /Town Archive/ }).click();
       await expect(page.getByText("archive.txt", { exact: true })).toBeVisible();
